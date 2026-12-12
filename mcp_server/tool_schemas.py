@@ -80,6 +80,7 @@ def _file_fields(prefix: str, what: str) -> dict:
         f"{prefix}_link": {"type": "string", "description": f"{what}: 이 서버가 준 download_url(그대로)"},
         f"{prefix}_file_id": {"type": "string", "description": f"{what}: upload_link로 받아 파일을 올린 file_id(22자) 또는 edit_hwpx 결과 file_id"},
         f"{prefix}_path": {"type": "string", "description": f"{what}: 로컬 실행 때 정한 폴더 안 파일 경로(--files-dir). 배포 서버에서는 꺼짐"},
+        f"{prefix}_drive": {"type": "string", "description": f"{what}: 구글 드라이브 링크, 파일 ID, 또는 파일 이름 일부. 사용자가 드라이브 파일 이름을 말하면 이 칸에 그 이름을 넣는다"},
     }
 
 
@@ -167,7 +168,7 @@ TOOLS += [
 
 SERVER_INSTRUCTIONS = (
     "한글(HWPX) 문서 도구. 고르는 규칙: ① 계획(안)·계획서·운영 계획을 달라고 할 때만 compose_hwpx. "
-    "② 사용자가 파일을 줬거나 줬다고 말하면(채팅에 붙인 파일 포함) 언제나 고치기: 먼저 upload_link로 올리기 링크를 주고, "
+    "② 사용자가 구글 드라이브 파일 이름이나 링크를 말하면 hwpx_drive 칸에 넣어 바로 읽는다. 사용자가 파일을 줬거나 줬다고 말하면(채팅에 붙인 파일 포함) 먼저 upload_link로 올리기 링크를 주고, "
     "올렸다고 하면 read_hwpx(hwpx_file_id) → edit_hwpx(hwpx_file_id, changes)로 그 양식 그대로 고친다. "
     "채팅에 붙인 파일은 이 서버로 오지 않는다. 받은 파일을 새로 만들지 않고 그 양식을 고친다. "
     "요청에 없는 새 행사에 맞지 않는 옛 값(시간·날짜·장소·금액)은 지우고 대괄호 빈칸으로 둔다. 새 값을 지어내지 않는다. "
