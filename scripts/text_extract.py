@@ -76,16 +76,15 @@ def extract_plain(hwpx_path: Path, *, include_tables: bool = False) -> str:
     with zf:
         for section_name in _section_names(zf):
             root = _parse_xml(zf.read(section_name))
-            query = ".//hp:p" if include_tables else "./hp:p"
-            paragraphs = root.xpath(query, namespaces=NS)
-            for p in paragraphs:
-                if not include_tables and _paragraph_is_inside_table(p):
-                    continue
-                text = (
-                    _text_of(p) if include_tables else _direct_run_text_of(p)
-                ).strip()
+            for p in _top_level_paragraphs(root):
+                text = _direct_run_text_of(p).strip()
                 if text:
                     lines.append(text)
+                if include_tables:
+                    for cell in p.xpath(".//hp:tc", namespaces=NS):
+                        cell_text = _text_of(cell).strip()
+                        if cell_text:
+                            lines.append(cell_text)
     return "\n".join(lines)
 
 
@@ -105,12 +104,34 @@ def extract_markdown(hwpx_path: Path) -> str:
             for p in _top_level_paragraphs(root):
                 own_text = _direct_run_text_of(p).strip()
                 if own_text:
+                    if lines and lines[-1] != "":
+                        lines.append("")
                     lines.append(own_text)
 
-                for cell in p.xpath(".//hp:tc", namespaces=NS):
-                    cell_text = _text_of(cell).strip()
-                    if cell_text:
-                        lines.append(f"  {cell_text}")
+                for tbl in p.xpath(".//hp:tbl", namespaces=NS):
+                    rows = []
+                    for tr in tbl.xpath("./hp:tr", namespaces=NS):
+                        cells = []
+                        for tc in tr.xpath("./hp:tc", namespaces=NS):
+                            cell_paras = [
+                                _direct_run_text_of(cp).strip()
+                                for cp in tc.xpath(".//hp:p", namespaces=NS)
+                            ]
+                            cell_text = "<br>".join(t for t in cell_paras if t)
+                            cells.append(cell_text.replace("|", "\\|").replace("\n", " "))
+                        if any(cells):
+                            rows.append(cells)
+                    if not rows:
+                        continue
+                    width = max(len(r) for r in rows)
+                    rows = [r + [""] * (width - len(r)) for r in rows]
+                    if lines and lines[-1] != "":
+                        lines.append("")
+                    lines.append("| " + " | ".join(rows[0]) + " |")
+                    lines.append("| " + " | ".join(["---"] * width) + " |")
+                    for r in rows[1:]:
+                        lines.append("| " + " | ".join(r) + " |")
+                    lines.append("")
     return "\n".join(lines)
 
 
