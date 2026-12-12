@@ -31,12 +31,26 @@ def _b64url(data: bytes) -> str:
 
 
 def _access_token() -> str:
-    raw = os.environ.get(ENV, "")
-    if not raw:
-        raise DriveError("서버에 드라이브 접근 설정이 없습니다(환경 변수 미설정).")
     now = int(time.time())
     if _token_cache.get("exp", 0) > now + 60:
         return _token_cache["token"]
+    refresh = os.environ.get("GOOGLE_OAUTH_REFRESH_TOKEN", "")
+    if refresh:
+        body = urllib.parse.urlencode({
+            "client_id": os.environ.get("GOOGLE_OAUTH_CLIENT_ID", ""),
+            "client_secret": os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", ""),
+            "refresh_token": refresh, "grant_type": "refresh_token"}).encode()
+        req = urllib.request.Request("https://oauth2.googleapis.com/token", data=body)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read())
+        except Exception as exc:
+            raise DriveError("드라이브 인증에 실패했습니다.") from exc
+        _token_cache.update(token=data["access_token"], exp=now + int(data.get("expires_in", 3600)))
+        return _token_cache["token"]
+    raw = os.environ.get(ENV, "")
+    if not raw:
+        raise DriveError("서버에 드라이브 접근 설정이 없습니다(환경 변수 미설정).")
     try:
         sa = json.loads(raw)
     except json.JSONDecodeError as exc:
