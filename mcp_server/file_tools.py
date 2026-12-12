@@ -30,7 +30,7 @@ from typing import Any, NamedTuple
 
 from lxml import etree
 
-from mcp_server import blob_store, download_link, inputs, tools, upload_store
+from mcp_server import blob_store, download_link, drive_store, inputs, tools, upload_store
 from mcp_server.edit_safety import budget_replacements, unit_replacements, unit_warnings
 from mcp_server.checks import check_text, content_report, lint_report, page_guard_report, validate_report
 from mcp_server.edit_inputs import (
@@ -77,6 +77,13 @@ def load_source(wd: Workdir, args: dict[str, Any], prefix: str) -> Source:
         if ways[0] == "base64":
             target.write_bytes(inputs.decode_base64(value, field))
             claims, name = None, "문서.hwpx"
+        elif ways[0] == "drive":
+            try:
+                name, data = drive_store.fetch(str(value))
+            except drive_store.DriveError as exc:
+                raise ToolError(str(exc))
+            target.write_bytes(data)
+            claims = None
         elif ways[0] == "path":
             _, rel = inputs.resolve_local(value, field)
             data = inputs.read_local(rel, None, field)
