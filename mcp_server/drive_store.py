@@ -86,22 +86,42 @@ def _file_id(value: str) -> str | None:
     return None
 
 
-def fetch(value: str) -> tuple[str, bytes]:
-    """링크·파일 ID·파일 이름 일부로 (파일 이름, 내용)을 돌려준다."""
+def _folder_name(parents: list) -> str:
+    if not parents:
+        return ""
+    try:
+        return json.loads(_api(f"files/{parents[0]}", {"fields": "name"})).get("name", "")
+    except DriveError:
+        return ""
+
+
+def fetch(value: str) -> tuple[str, bytes, dict]:
+    """링크·파일 ID·파일 이름 일부로 (파일 이름, 내용, 메타데이터)를 돌려준다."""
     fid = _file_id(value)
     if fid is None:
         q = f"name contains '{value.replace(chr(39), chr(92) + chr(39))}' and trashed = false"
-        data = json.loads(_api("files", {"q": q, "fields": "files(id,name,modifiedTime)",
-                                          "orderBy": "modifiedTime desc", "pageSize": "5"}))
+        data = json.loads(_api("files", {"q": q, "fields": "files(id,name,modifiedTime,parents)",
+                                          "orderBy": "modifiedTime desc", "pageSize": "10"}))
         files = [f for f in data.get("files", []) if f["name"].lower().endswith(".hwpx")]
         if not files:
             raise DriveError(f"드라이브에서 '{value}' 이름의 hwpx 파일을 찾지 못했습니다.")
-        fid = files[0]["id"]
-        name = files[0]["name"]
+        exact = [f for f in files if f["name"].lower() == value.strip().lower()
+                 or f["name"].rsplit(".", 1)[0].lower() == value.strip().lower()]
+        if len(files) > 1 and not exact:
+            lines = [f"- {f['name']} (폴더: {_folder_name(f.get('parents', []))}, 수정: {f.get('modifiedTime', '')})"
+                     for f in files]
+            raise DriveError("이름이 맞는 파일이 여러 개입니다. 정확한 파일 이름이나 드라이브 링크로 다시 부르세요:\n"
+                             + "\n".join(lines))
+        chosen = exact[0] if exact else files[0]
+        fid, name = chosen["id"], chosen["name"]
+        meta = {"folder_name": _folder_name(chosen.get("parents", [])),
+                "modified_time": chosen.get("modifiedTime", "")}
     else:
-        meta = json.loads(_api(f"files/{fid}", {"fields": "name"}))
-        name = meta.get("name", "문서.hwpx")
+        info = json.loads(_api(f"files/{fid}", {"fields": "name,modifiedTime,parents"}))
+        name = info.get("name", "문서.hwpx")
+        meta = {"folder_name": _folder_name(info.get("parents", [])),
+                "modified_time": info.get("modifiedTime", "")}
     content = _api(f"files/{fid}", {"alt": "media"})
     if len(content) > MAX_BYTES:
         raise DriveError("파일이 너무 큽니다(3MB 초과).")
-    return name, content
+    return name, content, meta
