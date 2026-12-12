@@ -61,6 +61,7 @@ class Source(NamedTuple):
     path: Path
     claims: dict[str, Any] | None     # 이 파일을 다시 만드는 법(base64로 받은 파일은 None)
     filename: str
+    meta: dict[str, Any] | None = None
 
 
 # ---------------------------------------------------------------- 입력
@@ -79,7 +80,7 @@ def load_source(wd: Workdir, args: dict[str, Any], prefix: str) -> Source:
             claims, name = None, "문서.hwpx"
         elif ways[0] == "drive":
             try:
-                name, data = drive_store.fetch(str(value))
+                name, data, drive_meta = drive_store.fetch(str(value))
             except drive_store.DriveError as exc:
                 raise ToolError(str(exc))
             target.write_bytes(data)
@@ -106,7 +107,7 @@ def load_source(wd: Workdir, args: dict[str, Any], prefix: str) -> Source:
         inputs.check_zip_safety(target)
     except inputs.InputError as exc:
         raise ToolError(str(exc))
-    return Source(target, claims, name)
+    return Source(target, claims, name, drive_meta if ways[0] == 'drive' else None)
 
 
 # ---------------------------------------------------------------- 고치기·다시 만들기
@@ -241,6 +242,8 @@ def tool_read_hwpx(args: dict[str, Any], ctx: dict[str, Any] | None = None) -> d
         else:
             text = _call_script(_structure, src.path)
     result: dict[str, Any] = {"format": fmt, "filename": src.filename, "text": text[:MAX_TEXT_OUT_CHARS]}
+    if src.meta:
+        result.update(src.meta)
     if src.claims is not None and "fid" in src.claims:
         result["file_id"] = src.claims["fid"]
     if len(text) > MAX_TEXT_OUT_CHARS:
