@@ -40,7 +40,7 @@ XML_SUFFIXES = (".xml", ".hpf", ".rdf")
 FILES_DIR_ENV = "HWPX_FILES_DIR"
 MAX_PATH_CHARS = 500
 MAX_LINK_CHARS = download_link.MAX_TOKEN_CHARS + 500
-WAYS = ("base64", "link", "file_id", "path")
+WAYS = ("base64", "link", "file_id", "path", "drive")
 SHORT_PATH_RE = re.compile(r"^/d/([^/]+)/?$")
 
 
